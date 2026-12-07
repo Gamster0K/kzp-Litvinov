@@ -5,48 +5,40 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Analyzes nursery CSV lines into {@code Plant} entities and formats summary reports.
- */
-public class NurseryAnalyzer {
-    private static final String HEADER = "=== Звіт: Розсадник рослин (варіант №12) ===";
+public final class NurseryAnalyzer {
 
-    /**
-     * Analyzes raw CSV lines and calculates variant 12 nursery metrics.
-     *
-     * @param lines input lines from the CSV file
-     * @return computed {@code NurserySummary}
-     */
+    public NurseryAnalyzer() {
+    }
+
     public NurserySummary analyze(List<String> lines) {
         Objects.requireNonNull(lines, "lines must not be null");
-        List<Plant> validPlants = new ArrayList<>();
+        List<Plant> plants = new ArrayList<>();
         List<HeightWatering> metrics = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
         for (int i = 0; i < lines.size(); i++) {
             int lineNumber = i + 1;
-            String rawLine = lines.get(i);
+            String line = lines.get(i);
             try {
-                Plant plant = Plant.fromCsv(rawLine);
-                validPlants.add(plant);
+                Plant plant = Plant.fromCsv(line);
+                plants.add(plant);
                 metrics.add(plant.toHeightWatering());
             } catch (IllegalArgumentException ex) {
-                String reason = ex.getMessage() != null ? ex.getMessage() : "некоректний запис";
-                errors.add("Рядок " + lineNumber + ": " + reason);
+                errors.add("\u0420\u044f\u0434\u043e\u043a " + lineNumber + ": " + ex.getMessage());
             }
         }
 
-        int validCount = validPlants.size();
-        if (validCount == 0) {
+        if (plants.isEmpty()) {
             return new NurserySummary(0, 0.0, 0.0, 0, errors);
         }
 
         double heightSum = 0.0;
         double maxPrice = 0.0;
         int minWatering = Integer.MAX_VALUE;
+        double totalCareNeed = 0.0;
 
-        for (int i = 0; i < validPlants.size(); i++) {
-            Plant plant = validPlants.get(i);
+        for (int i = 0; i < plants.size(); i++) {
+            Plant plant = plants.get(i);
             HeightWatering hw = metrics.get(i);
             heightSum += hw.heightCm();
             if (plant.getPrice() > maxPrice) {
@@ -55,30 +47,28 @@ public class NurseryAnalyzer {
             if (hw.wateringDays() < minWatering) {
                 minWatering = hw.wateringDays();
             }
+            totalCareNeed += plant.careNeed();
         }
 
-        double averageHeight = heightSum / validCount;
-        return new NurserySummary(validCount, averageHeight, maxPrice, minWatering, errors);
+        double averageHeight = heightSum / plants.size();
+        int resolvedMinWatering = minWatering == Integer.MAX_VALUE ? 0 : minWatering;
+        if (totalCareNeed < 0.0) {
+            throw new IllegalStateException("totalCareNeed must be non-negative");
+        }
+        return new NurserySummary(plants.size(), averageHeight, maxPrice, resolvedMinWatering, errors);
     }
 
-    /**
-     * Formats a {@code NurserySummary} into a human-readable report.
-     *
-     * @param summary computed summary data
-     * @return formatted report text
-     */
     public String formatReport(NurserySummary summary) {
         Objects.requireNonNull(summary, "summary must not be null");
         StringBuilder sb = new StringBuilder();
-        sb.append(HEADER).append(System.lineSeparator());
-        sb.append(String.format(Locale.ROOT, "Коректних записів: %22d%n", summary.validCount()));
-        sb.append(String.format(Locale.ROOT, "Середня висота: %21.2f см%n", summary.averageHeightCm()));
-        sb.append(String.format(Locale.ROOT, "Найдорожча рослина: %16.2f грн%n", summary.maxPrice()));
-        sb.append(String.format(Locale.ROOT, "Найменший інтервал поливу: %10d дн.%n", summary.minWateringDays()));
-        sb.append(System.lineSeparator());
-        sb.append("Помилок обробки: ").append(summary.errors().size()).append(System.lineSeparator());
+        sb.append(String.format(Locale.ROOT, "=== \u0417\u0432\u0456\u0442: \u0420\u043e\u0437\u0441\u0430\u0434\u043d\u0438\u043a \u0440\u043e\u0441\u043b\u0438\u043d (\u0432\u0430\u0440\u0456\u0430\u043d\u0442 \u211612) ===%n"));
+        sb.append(String.format(Locale.ROOT, "\u041a\u043e\u0440\u0435\u043a\u0442\u043d\u0438\u0445 \u0437\u0430\u043f\u0438\u0441\u0456\u0432:                      %d%n", summary.validCount()));
+        sb.append(String.format(Locale.ROOT, "\u0421\u0435\u0440\u0435\u0434\u043d\u044f \u0432\u0438\u0441\u043e\u0442\u0430:                %.2f \u0441\u043c%n", summary.averageHeightCm()));
+        sb.append(String.format(Locale.ROOT, "\u041d\u0430\u0439\u0434\u043e\u0440\u043e\u0436\u0447\u0430 \u0440\u043e\u0441\u043b\u0438\u043d\u0430:          %.2f \u0433\u0440\u043d%n", summary.maxPrice()));
+        sb.append(String.format(Locale.ROOT, "\u041d\u0430\u0439\u043c\u0435\u043d\u0448\u0438\u0439 \u0456\u043d\u0442\u0435\u0440\u0432\u0430\u043b \u043f\u043e\u043b\u0438\u0432\u0443:          %d \u0434\u043d.%n%n", summary.minWateringDays()));
+        sb.append(String.format(Locale.ROOT, "\u041f\u043e\u043c\u0438\u043b\u043e\u043a \u043e\u0431\u0440\u043e\u0431\u043a\u0438: %d%n", summary.errors().size()));
         for (String error : summary.errors()) {
-            sb.append(" - ").append(error).append(System.lineSeparator());
+            sb.append(String.format(Locale.ROOT, "- %s%n", error));
         }
         return sb.toString();
     }
