@@ -1,106 +1,83 @@
 package ua.lpnu.kzp;
 
 import java.io.IOException;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 
-/** Головний клас консольного застосунку для обробки даних розсадника рослин. */
+/**
+ * Entry point for the variant 12 nursery CLI application.
+ */
 public final class Main {
-
-    private static final Path DEFAULT_INPUT = Path.of("data", "input.csv");
-    private static final Path DEFAULT_OUTPUT = Path.of("out", "report.txt");
+    private static final String DEFAULT_INPUT = "data/input.csv";
+    private static final String DEFAULT_OUTPUT = "out/report.txt";
 
     private Main() {
     }
 
     /**
-     * Точка входу до програми.
+     * Runs the CLI application.
      *
-     * @param args аргументи командного рядка
+     * @param args command-line arguments
      */
     public static void main(String[] args) {
-        PrintStream utf8Out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-        PrintStream utf8Err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-
-        int exitCode = run(args, utf8Out, utf8Err);
-        if (exitCode != 0) {
-            System.exit(exitCode);
-        }
-    }
-
-    /**
-     * Виконує розбір аргументів CLI, читання файла, обчислення та запис звіту.
-     *
-     * @param args аргументи командного рядка
-     * @param out потік стандартного виводу
-     * @param err потік виводу помилок
-     * @return код завершення (0 при успіху, 1 при помилці)
-     */
-    static int run(String[] args, PrintStream out, PrintStream err) {
-        if (args.length == 1 && "--version".equals(args[0])) {
-            out.printf("%s%n", BuildInfo.version());
-            return 0;
-        }
-        if (args.length == 1 && "--help".equals(args[0])) {
-            printHelp(out);
-            return 0;
-        }
-
-        Path inputPath = DEFAULT_INPUT;
-        Path outputPath = DEFAULT_OUTPUT;
+        String inputPath = DEFAULT_INPUT;
+        String outputPath = DEFAULT_OUTPUT;
 
         for (int i = 0; i < args.length; i++) {
-            switch (args[i]) {
-                case "--help" -> {
-                    printHelp(out);
-                    return 0;
+            String arg = args[i];
+            switch (arg) {
+                case "--help", "-h" -> {
+                    printHelp();
+                    return;
                 }
-                case "--version" -> {
-                    out.printf("%s%n", BuildInfo.version());
-                    return 0;
+                case "--version", "-v" -> {
+                    System.out.println(BuildInfo.version());
+                    return;
                 }
                 case "--input" -> {
                     if (i + 1 >= args.length) {
-                        err.printf("Помилка: після --input потрібно вказати шлях до файла.%n");
-                        return 1;
+                        System.err.println("Помилка: не вказано значення після --input");
+                        System.exit(1);
+                        return;
                     }
-                    inputPath = Path.of(args[++i]);
+                    inputPath = args[++i];
                 }
                 case "--output" -> {
                     if (i + 1 >= args.length) {
-                        err.printf("Помилка: після --output потрібно вказати шлях до файла.%n");
-                        return 1;
+                        System.err.println("Помилка: не вказано значення після --output");
+                        System.exit(1);
+                        return;
                     }
-                    outputPath = Path.of(args[++i]);
+                    outputPath = args[++i];
                 }
                 default -> {
-                    err.printf("Невідомий аргумент: %s. Використайте --help для довідки.%n", args[i]);
-                    return 1;
+                    System.err.println("Невідомий аргумент: " + arg);
+                    printHelp();
+                    System.exit(1);
+                    return;
                 }
             }
         }
 
-        try {
-            List<String> lines = FileReport.readLines(inputPath);
-            NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
-            String report = NurseryAnalyzer.formatReport(result);
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
 
-            out.print(report);
-            FileReport.writeReport(outputPath, report);
-            return 0;
-        } catch (IOException exception) {
-            err.printf("Помилка роботи з файлом: %s%n", exception.getMessage());
-            return 1;
+        try {
+            List<String> lines = FileReport.readLines(Path.of(inputPath));
+            NurserySummary summary = analyzer.analyze(lines);
+            String report = analyzer.formatReport(summary);
+            System.out.print(report);
+            FileReport.writeReport(Path.of(outputPath), report);
+        } catch (IOException ex) {
+            System.err.println("Помилка роботи з файлом: " + ex.getMessage());
+            System.exit(1);
         }
     }
 
-    private static void printHelp(PrintStream out) {
-        out.printf("Використання: java -jar kzp-litvinov-1.0.0.jar [--help] [--version] [--input <файл>] [--output <файл>]%n");
-        out.printf("  --help            показати цю довідку%n");
-        out.printf("  --version         вивести версію програми та номер збірки%n");
-        out.printf("  --input <файл>    шлях до вхідного CSV (за замовчуванням: data/input.csv)%n");
-        out.printf("  --output <файл>   шлях до файла звіту (за замовчуванням: out/report.txt)%n");
+    private static void printHelp() {
+        System.out.println("Використання: java -jar app.jar [параметри]");
+        System.out.println("  --help, -h             Довідка по параметрах");
+        System.out.println("  --version, -v          Версія та номер збірки");
+        System.out.println("  --input <шлях>         Вхідний CSV-файл (за замовчуванням: data/input.csv)");
+        System.out.println("  --output <шлях>        Вихідний файл звіту (за замовчуванням: out/report.txt)");
     }
 }

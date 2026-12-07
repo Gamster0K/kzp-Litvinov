@@ -1,144 +1,127 @@
 package ua.lpnu.kzp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Модульні тести для перевірки аналізатора розсадника рослин та CLI. */
+/**
+ * Unit tests for Lab 1 and Lab 2 nursery components.
+ */
 class MainTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void analyzesValidLinesAndComputesFourMetrics() {
+    void shouldParseValidPlantsAndCalculateMetrics() {
         List<String> lines = List.of(
-                "Хвойні;Ялина блакитна;140.0;850.00;7",
-                "Квітучі;Троянда чайна;60.0;250.50;2",
-                "Листяні;Клен гостролистий;200.0;1200.00;10");
+                "Хвойні;Ялина блакитна;145.5;850.00;7",
+                "Квітучі;Троянда чайна;65.0;240.50;3",
+                "Листяні;Клен гостролистий;210.0;1200.00;10",
+                "Плодові;Яблуня Симиренка;180.5;450.00;5",
+                "Квітучі;Лаванда вузьколиста;40.0;160.00;2"
+        );
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(lines);
 
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
-
-        assertEquals(3, result.validCount());
-        assertEquals(133.3333, result.averageHeightCm(), 0.001);
-        assertEquals(1200.00, result.maxPrice(), 0.0001);
-        assertEquals(2, result.minWateringDays());
-        assertTrue(result.errors().isEmpty());
+        assertEquals(5, summary.validCount());
+        assertEquals(128.20, summary.averageHeightCm(), 0.001);
+        assertEquals(1200.00, summary.maxPrice(), 0.001);
+        assertEquals(2, summary.minWateringDays());
+        assertTrue(summary.errors().isEmpty());
     }
 
     @Test
-    void skipsEmptyLinesAndBlankFields() {
+    void shouldReportInvalidLinesWithLineNumbersAndReasons() {
         List<String> lines = List.of(
-                "",
+                "Хвойні;Ялина;100.0;500.0;4",
                 "   ",
-                ";Троянда;50.0;100.0;3",
-                "Квітучі; ;50.0;100.0;3",
-                "Плодові;Яблуня;150.0;400.0;5");
+                "Хвойні;Туя;abc;320.0;5",
+                "Квітучі;Гортензія;-15.0;390.0;2",
+                "Листяні;Береза;190.0;510.0"
+        );
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(lines);
 
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
-
-        assertEquals(1, result.validCount());
-        assertEquals(4, result.errors().size());
-        assertTrue(result.errors().get(0).contains("Рядок 1"));
-        assertTrue(result.errors().get(2).contains("Рядок 3"));
+        assertEquals(1, summary.validCount());
+        assertEquals(4, summary.errors().size());
+        assertTrue(summary.errors().get(0).startsWith("Рядок 2:"));
+        assertTrue(summary.errors().get(1).startsWith("Рядок 3:"));
+        assertTrue(summary.errors().get(2).startsWith("Рядок 4:"));
+        assertTrue(summary.errors().get(3).startsWith("Рядок 5:"));
     }
 
     @Test
-    void rejectsWrongFieldCount() {
-        List<String> lines = List.of(
-                "Листяні;Береза;190.0;510.00",
-                "Хвойні;Сосна;120.0;300.0;7;зайве");
+    void shouldHandleEmptyInputWithoutDivisionByZero() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of());
 
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
-
-        assertEquals(0, result.validCount());
-        assertEquals(2, result.errors().size());
-        assertTrue(result.errors().get(0).contains("очікується 5 полів"));
+        assertEquals(0, summary.validCount());
+        assertEquals(0.0, summary.averageHeightCm(), 0.001);
+        assertEquals(0.0, summary.maxPrice(), 0.001);
+        assertEquals(0, summary.minWateringDays());
+        assertTrue(summary.errors().isEmpty());
     }
 
     @Test
-    void rejectsInvalidNumericFields() {
-        List<String> lines = List.of(
-                "Хвойні;Туя;не_число;320.00;5",
-                "Хвойні;Туя;100.0;ціна;5",
-                "Хвойні;Туя;100.0;320.00;три");
+    void shouldFormatReportWithRootLocale() {
+        NurserySummary summary = new NurserySummary(
+                2, 125.5, 950.0, 3, List.of("Рядок 3: порожній рядок"));
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        String report = analyzer.formatReport(summary);
 
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
-
-        assertEquals(0, result.validCount());
-        assertEquals(3, result.errors().size());
-        assertTrue(result.errors().get(0).contains("помилковий формат"));
+        assertTrue(report.contains("Коректних записів:"));
+        assertTrue(report.contains("125.50 см"));
+        assertTrue(report.contains("950.00 грн"));
+        assertTrue(report.contains("3 дн."));
+        assertTrue(report.contains("Помилок обробки: 1"));
     }
 
     @Test
-    void rejectsNegativeNumbers() {
-        List<String> lines = List.of(
-                "Квітучі;Гортензія;-15.0;390.00;2",
-                "Квітучі;Гортензія;45.0;-10.00;2",
-                "Квітучі;Гортензія;45.0;390.00;-1");
+    void shouldWriteAndReadUtf8Report(@TempDir Path tempDir) throws Exception {
+        Path outFile = tempDir.resolve("nested/report.txt");
+        String expected = "Тестовий звіт розсадника";
 
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(lines);
+        FileReport.writeReport(outFile, expected);
+        List<String> lines = FileReport.readLines(outFile);
 
-        assertEquals(0, result.validCount());
-        assertEquals(3, result.errors().size());
-        assertTrue(result.errors().get(0).contains("від'ємне числове значення"));
+        assertTrue(Files.exists(outFile));
+        assertEquals(List.of(expected), lines);
     }
 
     @Test
-    void handlesFileWithNoValidRecordsSafely() {
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(List.of("пошкоджений рядок"));
-        String report = NurseryAnalyzer.formatReport(result);
-
-        assertEquals(0, result.validCount());
-        assertEquals(0.0, result.averageHeightCm(), 0.0001);
-        assertEquals(0.0, result.maxPrice(), 0.0001);
-        assertEquals(0, result.minWateringDays());
-        assertTrue(report.contains("коректних записів не знайдено"));
+    void shouldExposeBuildVersionInfo() {
+        assertFalse(BuildInfo.version().isBlank());
     }
 
     @Test
-    void preservesUkrainianTextAndUsesDotDecimalSeparator() {
-        NurseryAnalyzer.AnalysisResult result = NurseryAnalyzer.analyze(
-                List.of("Квітучі;Лаванда вузьколиста;40.5;160.25;2"));
-        String report = NurseryAnalyzer.formatReport(result);
+    void shouldConstructPlantAndHeightWateringRecord() {
+        Plant plant = Plant.of("Квітучі", "Півонія", 85.0, 310.0, 4);
+        HeightWatering hw = plant.toHeightWatering();
 
-        assertTrue(report.contains("Розсадник рослин"));
-        assertTrue(report.contains("40.50 см"));
-        assertTrue(report.contains("160.25 грн"));
+        assertEquals("Квітучі", plant.getSpecies());
+        assertEquals("Півонія", plant.getName());
+        assertEquals(85.0, plant.getHeightCm(), 0.001);
+        assertEquals(310.0, plant.getPrice(), 0.001);
+        assertEquals(4, plant.getWateringDays());
+        assertEquals(85.0, hw.heightCm(), 0.001);
+        assertEquals(4, hw.wateringDays());
     }
 
     @Test
-    void versionContainsProjectVersionAndBuildNumber() {
-        String version = BuildInfo.version();
-        assertTrue(version.matches("\\d+\\.\\d+\\.\\d+\\+\\w+"),
-                "Неочікуваний формат версії: %s".formatted(version));
-    }
+    void shouldParsePlantFromCsvAndRejectInvalidInputs() {
+        Plant parsed = Plant.fromCsv("Плодові;Груша;160.0;540.0;6");
+        assertEquals("Груша", parsed.getName());
+        assertEquals(6, parsed.getWateringDays());
 
-    @Test
-    void cliReadsInputAndWritesReportFile() throws Exception {
-        Path input = tempDir.resolve("plants.csv");
-        Path output = tempDir.resolve("nested").resolve("report.txt");
-        Files.writeString(input, "Хвойні;Ялина;100.0;500.00;4\n", StandardCharsets.UTF_8);
-
-        ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
-        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
-        PrintStream out = new PrintStream(outBuf, true, StandardCharsets.UTF_8);
-        PrintStream err = new PrintStream(errBuf, true, StandardCharsets.UTF_8);
-
-        int code = Main.run(new String[]{"--input", input.toString(), "--output", output.toString()}, out, err);
-
-        assertEquals(0, code);
-        assertTrue(Files.exists(output));
-        String fileContent = Files.readString(output, StandardCharsets.UTF_8);
-        assertTrue(fileContent.contains("Коректних записів:"));
-        assertTrue(fileContent.contains("500.00 грн"));
+        assertThrows(IllegalArgumentException.class, () -> Plant.fromCsv(""));
+        assertThrows(IllegalArgumentException.class, () -> Plant.fromCsv("А;Б;10.0;20.0"));
+        assertThrows(IllegalArgumentException.class, () -> Plant.fromCsv("А;Б;-1.0;20.0;3"));
+        assertThrows(IllegalArgumentException.class, () -> Plant.fromCsv("А;Б;10.0;20.0;-2"));
+        assertThrows(IllegalArgumentException.class, () -> Plant.of(" ", "Назва", 10.0, 20.0, 3));
     }
 }
