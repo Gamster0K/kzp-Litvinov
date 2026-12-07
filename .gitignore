@@ -1,7 +1,8 @@
-﻿target/
-.m2/
+target/
+out/
 .idea/
 *.iml
 .vscode/
+*.class
 .DS_Store
 Thumbs.db
