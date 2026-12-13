@@ -53,3 +53,8 @@ java -jar target/kzp-litvinov-1.0.0.jar --input data/input.csv --output out/repo
 - Додано параметризоване сховище Repository<T> (dd, ll із незмінним знімком, ind(Predicate<? super T>)) та виняток DataStorageException із ланцюгом причин (cause).
 - Додано анотацію @CsvColumn (RUNTIME, FIELD), рефлексивний експортер CsvExporter (детермінований порядок полів geYears, heightCm, price, species, wateringDays, екранування ком, лапок і перенесень рядка, StandardCharsets.UTF_8) та документний CsvParser.
 - Додано плоску модель PlantRecord (species, geYears, heightCm, price, wateringDays) із round-trip перевіркою за ключем species + ageYears.
+## Лабораторна робота №6 (варіант 12 — Розсадник рослин, Python)
+- Додано пакет kzp_lab06 (errors.py, loader.py, nalysis.py, eporting.py, cli.py) та pyproject.toml (Python >= 3.11, залежності pytest, uff, uild, команда CLI kzp-lab06).
+- Реалізовано читання CSV через csv.DictReader (encoding="utf-8", 
+ewline=""), перевірку заголовка та типізацію з DataError (номер рядка, назва поля, aise ... from error), аналіз (watering_days <= 2, множина видів, словник середньої ціни за видом, функція з типовим параметром, *args і **kwargs) та запис звіту через with і Path.open.
+- Додано тести 	ests/test_nursery_lab06.py та workflow GitHub Actions .github/workflows/python-checks.yml (матриця з 3 ОС та публікація wheel-артефакту).
