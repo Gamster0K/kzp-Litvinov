@@ -119,16 +119,16 @@ public static final Comparator<Plant> BY_HEIGHT_DESC_THEN_NAME = Comparator
   - `.\mvnw.cmd package` — складання виконуваного shaded JAR `target\kzp-litvinov-1.0.0.jar`;
   - `java -jar target\kzp-litvinov-1.0.0.jar --input data\input.csv --output out\report.txt` — генерація контрольного звіту у UTF-8.
 - **GitHub Actions (`.github/workflows/build.yml`):** матриця `ubuntu-latest`, `windows-latest`, `macos-latest` із JDK 21 (Temurin), виконанням `verify`, `package` та завантаженням артефактів `kzp-litvinov-<os>`.
-- **Посилання на CI, JAR-артефакт і Git-тег:** *(буде додано після push гілки `java/lab4` та завершення GitHub Actions)*.
+- **Посилання на CI, JAR-артефакт і Git-тег:** CI (3/3 ОС — Ubuntu, Windows, macOS + артефакти `kzp-litvinov-<os>`): https://github.com/Gamster0K/kzp-Litvinov/actions; PR #13: https://github.com/Gamster0K/kzp-Litvinov/pull/13; Git-тег: `v1.4.0`.
 
 ## 12. GitHub Issues і Pull Request
 
 | № Issue / PR | Зміна | Перевірка |
 |---|---|---|
-| Issue (Stream-запити) | Реалізація `NurseryQueries` (5 запитів, `Optional`, дворівневе групування) та рефакторинг `NurseryAnalyzer` | `.\mvnw.cmd verify`, `NurseryQueriesTest` |
-| Issue (Тести та еквівалентність) | Додавання 9 тестів на межі, дублікати, порожній вхід, відсутність мутації та звірку з циклом | 18/18 тестів JUnit 5, 0 попереджень SpotBugs |
-| Issue (Документація і CI) | Оновлення `README.md`, `REPORT.md`, Javadoc і додавання `.github/workflows/build.yml` | Зелений CI на Ubuntu, Windows, macOS + JAR-артефакт |
-| Pull Request `java/lab4` -> `main` | Зведення рефакторингу циклів на Stream API | Локальний `verify package` + віддалений CI |
+| Issue #10 | Реалізація `NurseryQueries` (5 запитів, `Optional`, дворівневе групування) та рефакторинг `NurseryAnalyzer` | `.\mvnw.cmd verify`, `NurseryQueriesTest` |
+| Issue #11 | Додавання 9 тестів на межі, дублікати, порожній вхід, відсутність мутації та звірку з циклом | 18/18 тестів JUnit 5, 0 попереджень SpotBugs |
+| Issue #12 | Оновлення `README.md`, `REPORT.md`, Javadoc і додавання `.github/workflows/build.yml` | Зелений CI на Ubuntu, Windows, macOS + JAR-артефакт |
+| PR #13 (`java/lab4` -> `main`) | Зведення рефакторингу циклів на Stream API | Локальний `verify package` + віддалений CI |
 
 ## 13. Порівняння реалізацій
 
