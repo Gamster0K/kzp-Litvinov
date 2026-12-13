@@ -48,3 +48,8 @@ java -jar target/kzp-litvinov-1.0.0.jar --input data/input.csv --output out/repo
 - **JUnit 5 (`MainTest`, `NurseryQueriesTest`):** 18 тестів (усі 9 попередніх + 9 нових для Stream API, граничних значень, порожнього входу, дублікатів і незмінності вхідного списку).
 - **SpotBugs:** статичний аналіз на фазі `verify` (0 попереджень).
 - **GitHub Actions (`.github/workflows/build.yml`):** матриця `ubuntu-latest`, `windows-latest`, `macos-latest` із `verify`, `package` та публікацією JAR-артефакту.
+
+## Лабораторна робота №5 (варіант 12 — Розсадник рослин)
+- Додано параметризоване сховище Repository<T> (dd, ll із незмінним знімком, ind(Predicate<? super T>)) та виняток DataStorageException із ланцюгом причин (cause).
+- Додано анотацію @CsvColumn (RUNTIME, FIELD), рефлексивний експортер CsvExporter (детермінований порядок полів geYears, heightCm, price, species, wateringDays, екранування ком, лапок і перенесень рядка, StandardCharsets.UTF_8) та документний CsvParser.
+- Додано плоску модель PlantRecord (species, geYears, heightCm, price, wateringDays) із round-trip перевіркою за ключем species + ageYears.
