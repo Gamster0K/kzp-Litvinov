@@ -1,28 +1,37 @@
 package ua.lpnu.kzp;
 
 import java.util.ArrayList;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+/**
+ * Аналізатор CSV-рядків розсадника рослин (варіант №12),
+ * який виконує агрегацію показників через Stream API.
+ */
 public final class NurseryAnalyzer {
 
+    /** Створює екземпляр аналізатора розсадника. */
     public NurseryAnalyzer() {
     }
 
+    /**
+     * Розбирає рядки CSV та обчислює зведені показники через Stream API.
+     *
+     * @param lines список рядків вхідного файлу
+     * @return об'єкт {@link NurserySummary} із показниками та списком помилок
+     */
     public NurserySummary analyze(List<String> lines) {
         Objects.requireNonNull(lines, "lines must not be null");
         List<Plant> plants = new ArrayList<>();
-        List<HeightWatering> metrics = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
         for (int i = 0; i < lines.size(); i++) {
             int lineNumber = i + 1;
             String line = lines.get(i);
             try {
-                Plant plant = Plant.fromCsv(line);
-                plants.add(plant);
-                metrics.add(plant.toHeightWatering());
+                plants.add(Plant.fromCsv(line));
             } catch (IllegalArgumentException ex) {
                 errors.add("\u0420\u044f\u0434\u043e\u043a " + lineNumber + ": " + ex.getMessage());
             }
@@ -32,32 +41,32 @@ public final class NurseryAnalyzer {
             return new NurserySummary(0, 0.0, 0.0, 0, errors);
         }
 
-        double heightSum = 0.0;
-        double maxPrice = 0.0;
-        int minWatering = Integer.MAX_VALUE;
-        double totalCareNeed = 0.0;
+        DoubleSummaryStatistics heightStats = NurseryQueries.heightStatistics(plants);
+        double averageHeight = heightStats.getAverage();
+        double maxPrice = plants.stream()
+                .mapToDouble(Plant::getPrice)
+                .max()
+                .orElse(0.0);
+        int resolvedMinWatering = plants.stream()
+                .mapToInt(Plant::getWateringDays)
+                .min()
+                .orElse(0);
+        double totalCareNeed = plants.stream()
+                .mapToDouble(Plant::careNeed)
+                .sum();
 
-        for (int i = 0; i < plants.size(); i++) {
-            Plant plant = plants.get(i);
-            HeightWatering hw = metrics.get(i);
-            heightSum += hw.heightCm();
-            if (plant.getPrice() > maxPrice) {
-                maxPrice = plant.getPrice();
-            }
-            if (hw.wateringDays() < minWatering) {
-                minWatering = hw.wateringDays();
-            }
-            totalCareNeed += plant.careNeed();
-        }
-
-        double averageHeight = heightSum / plants.size();
-        int resolvedMinWatering = minWatering == Integer.MAX_VALUE ? 0 : minWatering;
         if (totalCareNeed < 0.0) {
             throw new IllegalStateException("totalCareNeed must be non-negative");
         }
         return new NurserySummary(plants.size(), averageHeight, maxPrice, resolvedMinWatering, errors);
     }
 
+    /**
+     * Форматує підсумковий текстовий звіт у {@link Locale#ROOT}.
+     *
+     * @param summary зведені показники розсадника
+     * @return відформатований текст звіту
+     */
     public String formatReport(NurserySummary summary) {
         Objects.requireNonNull(summary, "summary must not be null");
         StringBuilder sb = new StringBuilder();
