@@ -75,6 +75,9 @@ public class NurseryAnalyzer {
         sb.append(String.format(Locale.ROOT, "Середня висота: %21.2f см%n", summary.averageHeightCm()));
         sb.append(String.format(Locale.ROOT, "Найдорожча рослина: %16.2f грн%n", summary.maxPrice()));
         sb.append(String.format(Locale.ROOT, "Найменший інтервал поливу: %10d дн.%n", summary.minWateringDays()));
+        if (summary.validCount() == 0) {
+            sb.append("Попередження: коректних записів не знайдено.").append(System.lineSeparator());
+        }
         sb.append(System.lineSeparator());
         sb.append("Помилок обробки: ").append(summary.errors().size()).append(System.lineSeparator());
         for (String error : summary.errors()) {

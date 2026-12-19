@@ -124,4 +124,55 @@ class MainTest {
         assertThrows(IllegalArgumentException.class, () -> Plant.fromCsv("А;Б;10.0;20.0;-2"));
         assertThrows(IllegalArgumentException.class, () -> Plant.of(" ", "Назва", 10.0, 20.0, 3));
     }
+
+    @Test
+    void skipsEmptyLinesAndBlankFields() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of("", "   ", " ;Туя;100;200;2", "Хвойні; ;100;200;2"));
+        assertEquals(0, summary.validCount());
+        assertEquals(4, summary.errors().size());
+    }
+
+    @Test
+    void rejectsWrongFieldCount() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of("Хвойні;Туя;120.5;450.0"));
+        assertEquals(0, summary.validCount());
+        assertEquals(1, summary.errors().size());
+        assertTrue(summary.errors().get(0).contains("очікується 5 полів"));
+    }
+
+    @Test
+    void rejectsInvalidNumericFields() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of("Хвойні;Туя;abc;450.0;2"));
+        assertEquals(0, summary.validCount());
+        assertEquals(1, summary.errors().size());
+        assertTrue(summary.errors().get(0).contains("числове поле має помилковий формат"));
+    }
+
+    @Test
+    void rejectsNegativeNumbers() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of("Хвойні;Туя;-10.0;450.0;2"));
+        assertEquals(0, summary.validCount());
+        assertEquals(1, summary.errors().size());
+        assertTrue(summary.errors().get(0).contains("від'ємне числове значення"));
+    }
+
+    @Test
+    void formatReportIncludesWarningWhenNoValidRecords() {
+        NurseryAnalyzer analyzer = new NurseryAnalyzer();
+        NurserySummary summary = analyzer.analyze(List.of(""));
+        String report = analyzer.formatReport(summary);
+        assertTrue(report.contains("Попередження: коректних записів не знайдено."));
+    }
+
+    @Test
+    void plantToStringFormatsNumbersWithRootLocale() {
+        Plant plant = Plant.of("Хвойні", "Туя", 125.5, 450.25, 3);
+        String text = plant.toString();
+        assertTrue(text.contains("heightCm=125.50"));
+        assertTrue(text.contains("price=450.25"));
+    }
 }

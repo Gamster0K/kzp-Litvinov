@@ -1,5 +1,6 @@
 package ua.lpnu.kzp;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -155,6 +156,9 @@ public final class Plant {
 
     @Override
     public String toString() {
-        return "Plant{" + "species='" + species + '\'' + ", name='" + name + '\'' + ", heightCm=" + heightCm + ", price=" + price + ", wateringDays=" + wateringDays + "}";
+        return String.format(
+                Locale.ROOT,
+                "Plant{species='%s', name='%s', heightCm=%.2f, price=%.2f, wateringDays=%d}",
+                species, name, heightCm, price, wateringDays);
     }
 }
